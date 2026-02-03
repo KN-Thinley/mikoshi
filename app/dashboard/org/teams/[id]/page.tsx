@@ -252,6 +252,19 @@ export default function OrganizationTeamsPage({
                       </button>
                     ))}
                     <div className="h-0.5 bg-background" />
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOrgMenuOpen(false);
+                          router.push("/dashboard");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-xs transition hover:bg-surface-strong"
+                      >
+                        <span>All Organizations</span>
+                      </button>
+                    </div>
+                    <div className="h-0.5 bg-background" />
                     <div className="pt-1">
                       <button
                         type="button"
@@ -310,14 +323,14 @@ export default function OrganizationTeamsPage({
           <main className="w-full">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
-                <div className="flex h-full flex-col gap-2 border-r border-surface-border bg-surface/80 p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
+                <div className="flex h-full flex-col gap border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
                   <button
                     type="button"
                     aria-label="Projects"
                     onClick={() => router.push(`/dashboard/org/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconFolder className="h-4 w-4 shrink-0 text-foreground opacity-100" />
@@ -342,12 +355,10 @@ export default function OrganizationTeamsPage({
                   <button
                     type="button"
                     aria-label="Organization settings"
-                    onClick={() =>
-                      router.push(`/dashboard/org/settings/${id}`)
-                    }
+                    onClick={() => router.push(`/dashboard/org/settings/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconSettings className="h-4 w-4 shrink-0 text-foreground opacity-100" />

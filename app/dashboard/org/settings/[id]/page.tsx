@@ -8,7 +8,7 @@ import {
   Unauthenticated,
   useConvexAuth,
 } from "convex/react";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/api";
 import { useRouter } from "next/navigation";
 import type { Organization } from "../../../../../types";
@@ -78,12 +78,17 @@ export default function OrganizationSettingsPage({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+  const [deleteOrgOpen, setDeleteOrgOpen] = useState(false);
+  const [deleteOrgName, setDeleteOrgName] = useState("");
+  const [deleteOrgLoading, setDeleteOrgLoading] = useState(false);
+  const [deleteOrgError, setDeleteOrgError] = useState("");
   const orgMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   const organizations = useQuery(api.organizations.list) as
     | Organization[]
     | undefined;
+  const removeOrganization = useMutation(api.organizations.remove);
 
   const selectedOrganization = useMemo(
     () => organizations?.find((org) => org._id === id) ?? null,
@@ -120,6 +125,35 @@ export default function OrganizationSettingsPage({
       document.removeEventListener("mousedown", handlePointerDown);
     };
   }, [orgMenuOpen, userMenuOpen]);
+
+  function openDeleteOrgModal() {
+    setDeleteOrgOpen(true);
+    setDeleteOrgName("");
+    setDeleteOrgError("");
+  }
+
+  function closeDeleteOrgModal() {
+    setDeleteOrgOpen(false);
+    setDeleteOrgName("");
+    setDeleteOrgError("");
+    setDeleteOrgLoading(false);
+  }
+
+  async function confirmDeleteOrganization() {
+    if (!id) return;
+    setDeleteOrgLoading(true);
+    setDeleteOrgError("");
+    try {
+      await removeOrganization({ orgId: id });
+      closeDeleteOrgModal();
+      router.push("/dashboard");
+    } catch (error) {
+      setDeleteOrgError(
+        error instanceof Error ? error.message : "Unable to delete organization."
+      );
+      setDeleteOrgLoading(false);
+    }
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
@@ -188,6 +222,20 @@ export default function OrganizationSettingsPage({
                       </button>
                     ))}
                     <div className="h-0.5 bg-background" />
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOrgMenuOpen(false);
+                          router.push("/dashboard");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-xs transition hover:bg-surface-strong"
+                      >
+                        <span>All Organizations</span>
+                      </button>
+                    </div>
+
+                    <div className="h-0.5 bg-background" />
                     <div className="pt-1">
                       <button
                         type="button"
@@ -246,14 +294,14 @@ export default function OrganizationSettingsPage({
           <main className="w-full">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
-                <div className="flex h-full flex-col gap-2 border-r border-surface-border bg-surface/80 p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
+                <div className="flex h-full flex-col  border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
                   <button
                     type="button"
                     aria-label="Projects"
                     onClick={() => router.push(`/dashboard/org/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconFolder className="h-4 w-4 shrink-0 text-foreground opacity-100" />
@@ -267,7 +315,7 @@ export default function OrganizationSettingsPage({
                     onClick={() => router.push(`/dashboard/org/teams/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconUsers className="h-4 w-4 shrink-0 text-foreground opacity-100" />
@@ -278,9 +326,7 @@ export default function OrganizationSettingsPage({
                   <button
                     type="button"
                     aria-label="Organization settings"
-                    onClick={() =>
-                      router.push(`/dashboard/org/settings/${id}`)
-                    }
+                    onClick={() => router.push(`/dashboard/org/settings/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
                       "bg-surface-strong text-foreground"
@@ -364,7 +410,11 @@ export default function OrganizationSettingsPage({
                   </CardHeader>
                   <Separator />
                   <CardContent className="pt-6">
-                    <Button variant="ghost" className="text-danger" disabled>
+                    <Button
+                      variant="ghost"
+                      className="text-danger"
+                      onClick={openDeleteOrgModal}
+                    >
                       Delete organization
                     </Button>
                   </CardContent>
@@ -374,6 +424,60 @@ export default function OrganizationSettingsPage({
           </main>
         </Authenticated>
       </div>
+      {deleteOrgOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/30 p-6"
+          onClick={closeDeleteOrgModal}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-surface-border bg-surface p-6 shadow-[0_30px_80px_-50px_rgba(15,23,42,0.6)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="space-y-2">
+              <p className="text-lg font-semibold text-foreground">
+                Delete organization
+              </p>
+              <p className="text-sm text-muted">
+                Type{" "}
+                <span className="font-semibold text-foreground">
+                  {selectedOrganization?.name ?? "Organization"}
+                </span>{" "}
+                to confirm deletion. This removes all projects and members.
+              </p>
+            </div>
+            <div className="mt-4 space-y-2">
+              <input
+                className="w-full rounded-2xl border border-surface-border bg-surface px-4 py-3 text-sm text-foreground outline-none transition focus:border-foreground/40"
+                placeholder="Type organization name"
+                value={deleteOrgName}
+                onChange={(event) => setDeleteOrgName(event.target.value)}
+              />
+              {deleteOrgError ? (
+                <div className="rounded-2xl border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger">
+                  {deleteOrgError}
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              <Button type="button" variant="ghost" onClick={closeDeleteOrgModal}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="accent"
+                disabled={
+                  deleteOrgLoading ||
+                  deleteOrgName.trim() !==
+                    (selectedOrganization?.name ?? "Organization")
+                }
+                onClick={confirmDeleteOrganization}
+              >
+                {deleteOrgLoading ? "Deleting…" : "Delete organization"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

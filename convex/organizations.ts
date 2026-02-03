@@ -211,3 +211,40 @@ export const removeMember = mutationGeneric({
     await ctx.db.delete(args.memberId);
   },
 });
+
+export const remove = mutationGeneric({
+  args: { orgId: v.id("organizations") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const membership = await getMembership(ctx, args.orgId, userId);
+    assertRole(membership?.role, "owner");
+
+    const projects = await ctx.db
+      .query("projects")
+      .withIndex("by_org", (q: any) => q.eq("orgId", args.orgId))
+      .collect();
+
+    for (const project of projects) {
+      const members = await ctx.db
+        .query("projectMembers")
+        .withIndex("by_project", (q: any) => q.eq("projectId", project._id))
+        .collect();
+      for (const member of members) {
+        await ctx.db.delete(member._id);
+      }
+      await ctx.db.delete(project._id);
+    }
+
+    const orgMembers = await ctx.db
+      .query("organizationMembers")
+      .withIndex("by_org", (q: any) => q.eq("orgId", args.orgId))
+      .collect();
+
+    for (const member of orgMembers) {
+      await ctx.db.delete(member._id);
+    }
+
+    await ctx.db.delete(args.orgId);
+    return args.orgId;
+  },
+});

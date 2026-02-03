@@ -14,17 +14,19 @@ import { useRouter } from "next/navigation";
 import type { Organization, Project } from "../../../../types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { AppHeader } from "@/components/app-header";
-import { Check, Code, Plus, TicketMinus } from "lucide-react";
+import {
+  Check,
+  Code,
+  LayoutGrid,
+  List,
+  MoreVertical,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 function IconUsers(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -78,6 +80,15 @@ export default function OrganizationPage({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+  const [projectView, setProjectView] = useState<"cards" | "table">("cards");
+  const [projectMenuOpenId, setProjectMenuOpenId] = useState<string | null>(
+    null
+  );
+  const [deleteProjectTarget, setDeleteProjectTarget] =
+    useState<Project | null>(null);
+  const [deleteProjectName, setDeleteProjectName] = useState("");
+  const [deleteProjectLoading, setDeleteProjectLoading] = useState(false);
+  const [deleteProjectError, setDeleteProjectError] = useState("");
   const orgMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
@@ -87,7 +98,7 @@ export default function OrganizationPage({
   const projects = useQuery(api.projects.list, id ? { orgId: id } : "skip") as
     | Project[]
     | undefined;
-  const createProject = useMutation(api.projects.create);
+  const removeProject = useMutation(api.projects.remove);
   const selectedOrganization = useMemo(
     () => organizations?.find((org) => org._id === id) ?? null,
     [organizations, id]
@@ -118,6 +129,7 @@ export default function OrganizationPage({
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
       const target = event.target as Node;
+      const element = event.target as Element | null;
       if (
         orgMenuOpen &&
         orgMenuRef.current &&
@@ -132,20 +144,47 @@ export default function OrganizationPage({
       ) {
         setUserMenuOpen(false);
       }
+      if (
+        projectMenuOpenId &&
+        element &&
+        !element.closest("[data-project-menu]")
+      ) {
+        setProjectMenuOpenId(null);
+      }
     }
 
     document.addEventListener("mousedown", handlePointerDown);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [orgMenuOpen, userMenuOpen]);
+  }, [orgMenuOpen, projectMenuOpenId, userMenuOpen]);
 
-  async function handleCreateProject() {
-    if (!id) return;
-    await createProject({
-      name: "New Project",
-      orgId: id,
-    });
+  function openDeleteProjectModal(project: Project) {
+    setDeleteProjectTarget(project);
+    setDeleteProjectName("");
+    setDeleteProjectError("");
+  }
+
+  function closeDeleteProjectModal() {
+    setDeleteProjectTarget(null);
+    setDeleteProjectName("");
+    setDeleteProjectError("");
+    setDeleteProjectLoading(false);
+  }
+
+  async function confirmDeleteProject() {
+    if (!deleteProjectTarget) return;
+    setDeleteProjectLoading(true);
+    setDeleteProjectError("");
+    try {
+      await removeProject({ projectId: deleteProjectTarget._id });
+      closeDeleteProjectModal();
+    } catch (error) {
+      setDeleteProjectError(
+        error instanceof Error ? error.message : "Unable to delete project."
+      );
+      setDeleteProjectLoading(false);
+    }
   }
 
   return (
@@ -215,6 +254,20 @@ export default function OrganizationPage({
                       </button>
                     ))}
                     <div className="h-0.5 bg-background" />
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOrgMenuOpen(false);
+                          router.push("/dashboard");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-xs transition hover:bg-surface-strong"
+                      >
+                        <span>All Organizations</span>
+                      </button>
+                    </div>
+                    <div className="h-0.5 bg-background" />
+
                     <div className="pt-1">
                       <button
                         type="button"
@@ -273,7 +326,7 @@ export default function OrganizationPage({
           <main className="w-full">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
-                <div className="flex h-full flex-col gap-2 border-r border-surface-border bg-surface/80 p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
+                <div className="flex h-full flex-col border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
                   <button
                     type="button"
                     aria-label="Projects"
@@ -284,19 +337,17 @@ export default function OrganizationPage({
                     )}
                   >
                     <IconFolder className="h-4 w-4 shrink-0 text-foreground opacity-100" />
-                    <span className="max-w-0 overflow-hidden whitespace-nowrap font-semibold opacity-0 transition-[max-width,opacity] duration-200 group-hover/sidebar:max-w-xs group-hover/sidebar:opacity-100">
+                    <span className="max-w-0 overflow-hidden whitespace-nowrap font-semibold opacity-0 transition-[max-width,opacity] duration-200 group-hover/sidebar:max-w-xs group-hover/sidebar:bg-surface-strong group-hover/sidebar:opacity-100">
                       Projects
                     </span>
                   </button>
                   <button
                     type="button"
                     aria-label="Team"
-                    onClick={() =>
-                      router.push(`/dashboard/org/teams/${id}`)
-                    }
+                    onClick={() => router.push(`/dashboard/org/teams/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconUsers className="h-4 w-4 shrink-0 text-foreground opacity-100" />
@@ -307,12 +358,10 @@ export default function OrganizationPage({
                   <button
                     type="button"
                     aria-label="Organization settings"
-                    onClick={() =>
-                      router.push(`/dashboard/org/settings/${id}`)
-                    }
+                    onClick={() => router.push(`/dashboard/org/settings/${id}`)}
                     className={cn(
                       "flex items-center gap-2 rounded-md p-2 text-left text-sm transition text-foreground/70",
-                      "text-muted hover:bg-surface"
+                      "text-muted hover:bg-surface-strong/60"
                     )}
                   >
                     <IconSettings className="h-4 w-4 shrink-0 text-foreground opacity-100" />
@@ -323,68 +372,235 @@ export default function OrganizationPage({
                 </div>
               </aside>
 
-              <div className="space-y-6 pl-24 pr-6 py-8">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h1 className="text-2xl font-semibold">Projects</h1>
+              <div className="space-y-6 pl-24 pr-6 py-8 flex justify-center flex-col items-center">
+                <div className="flex flex-wrap items-center justify-between gap-4 w-2/3">
+                  <div className="justify-start items-start">
+                    <h1 className="text-2xl font-semibold text-start">
+                      Projects
+                    </h1>
                     <p className="text-sm text-muted">
                       {selectedOrganization
-                        ? `Projects in ${selectedOrganization.name}.`
+                        ? `in ${selectedOrganization.name}.`
                         : "Choose an organization to view projects."}
                     </p>
                   </div>
-                  <Button variant="accent" onClick={handleCreateProject}>
-                    New project
-                  </Button>
                 </div>
 
-                <Card>
-                  <CardHeader>
-                    <div className="flex flex-col gap-2">
-                      <CardTitle className="font-semibold">
-                        Organization projects
-                      </CardTitle>
-                      <CardDescription>
-                        Vaults and repositories inside this organization.
-                      </CardDescription>
+                <Card className="border-none bg-transparent shadow-none w-2/3">
+                  <CardHeader className="!px-0">
+                    <div className="flex flex-wrap items-center justify-end gap-3 w-full">
+                      <div className="flex items-center rounded-lg border border-surface-border bg-surface p-1 text-xs shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => setProjectView("cards")}
+                          className={cn(
+                            "flex items-center gap-1 rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.3em] transition",
+                            projectView === "cards"
+                              ? "bg-surface-strong text-foreground"
+                              : "text-muted hover:text-foreground"
+                          )}
+                        >
+                          <LayoutGrid className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProjectView("table")}
+                          className={cn(
+                            "flex items-center gap-1 rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.3em] transition",
+                            projectView === "table"
+                              ? "bg-surface-strong text-foreground"
+                              : "text-muted hover:text-foreground"
+                          )}
+                        >
+                          <List className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="accent"
+                        size="sm"
+                        onClick={() => router.push(`/projects/new/${id}`)}
+                        className="flex gap-2 rounded-lg text-sm w-fit"
+                      >
+                        <Plus className="h-2 w-2" />
+                        <p className="text-[8px]">New project</p>
+                      </Button>
                     </div>
                   </CardHeader>
-                  <Separator />
-                  <CardContent className="pt-6">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                      {projects === undefined && (
-                        <div className="rounded-2xl border border-surface-border bg-surface px-4 py-4 text-sm text-muted">
-                          Syncing projects…
-                        </div>
-                      )}
-                      {filteredProjects && filteredProjects.length === 0 && (
-                        <div className="rounded-2xl border border-dashed border-surface-border bg-surface px-4 py-6 text-sm text-muted">
-                          No projects match your search.
-                        </div>
-                      )}
-                      {filteredProjects?.map((project) => (
-                        <div
-                          key={project._id}
-                          className="group rounded-2xl border border-surface-border bg-white/80 px-4 py-4 text-left shadow-sm transition hover:border-foreground/30 hover:bg-surface"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-surface-border bg-surface">
-                              <IconFolder className="h-5 w-5" />
-                            </div>
-                            <Badge>{project.role ?? "viewer"}</Badge>
+
+                  <CardContent className="pt-6 !px-0">
+                    {projectView === "table" ? (
+                      <div className="overflow-x-auto rounded-2xl border border-surface-border bg-white/80">
+                        <table className="min-w-full text-left text-xs">
+                          <thead className="border-b border-surface-border bg-surface/80 text-[10px] uppercase tracking-[0.3em] text-muted">
+                            <tr>
+                              <th className="px-4 py-3 font-semibold">Name</th>
+                              <th className="px-4 py-3 font-semibold">Repo</th>
+                              <th className="px-4 py-3 font-semibold">Role</th>
+                              <th className="px-4 py-3 font-semibold text-right">
+                                Actions
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {projects === undefined && (
+                              <tr>
+                                <td
+                                  colSpan={4}
+                                  className="px-4 py-4 text-sm text-muted"
+                                >
+                                  Syncing projects…
+                                </td>
+                              </tr>
+                            )}
+                            {filteredProjects &&
+                              filteredProjects.length === 0 && (
+                                <tr>
+                                  <td
+                                    colSpan={4}
+                                    className="px-4 py-4 text-sm text-muted"
+                                  >
+                                    No projects match your search.
+                                  </td>
+                                </tr>
+                              )}
+                            {filteredProjects?.map((project) => (
+                              <tr
+                                key={project._id}
+                                className="border-b border-surface-border last:border-b-0"
+                              >
+                                <td className="px-4 py-3 text-sm font-semibold text-foreground">
+                                  {project.name}
+                                </td>
+                                <td className="px-4 py-3 text-xs text-muted">
+                                  {project.repoUrl || "No repository connected"}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge>{project.role ?? "viewer"}</Badge>
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <div
+                                    className="relative inline-flex"
+                                    data-project-menu
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setProjectMenuOpenId((current) =>
+                                          current === project._id
+                                            ? null
+                                            : project._id
+                                        )
+                                      }
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-surface-border bg-surface text-foreground transition hover:bg-surface-strong"
+                                      aria-haspopup="menu"
+                                      aria-expanded={
+                                        projectMenuOpenId === project._id
+                                      }
+                                    >
+                                      <MoreVertical className="h-4 w-4" />
+                                    </button>
+                                    {projectMenuOpenId === project._id && (
+                                      <div
+                                        className="absolute right-0 top-10 z-30 w-40 rounded-lg border border-surface-border bg-surface p-2 text-sm shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]"
+                                        role="menu"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            setProjectMenuOpenId(null);
+                                            openDeleteProjectModal(project);
+                                          }}
+                                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-danger transition hover:bg-danger/10"
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                          Delete project
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {projects === undefined && (
+                          <div className="rounded-2xl border border-surface-border bg-surface px-4 py-4 text-sm text-muted">
+                            Syncing projects…
                           </div>
-                          <p className="mt-4 text-lg font-semibold text-foreground">
-                            {project.name}
-                          </p>
-                          <p className="mt-2 text-xs text-muted">
-                            {project.description || "No description yet"}
-                          </p>
-                          <p className="mt-3 text-xs text-muted">
-                            {project.repoUrl || "No repository connected"}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                        )}
+                        {filteredProjects && filteredProjects.length === 0 && (
+                          <div className="rounded-2xl border border-dashed border-surface-border bg-surface px-4 py-6 text-sm text-muted">
+                            No projects match your search.
+                          </div>
+                        )}
+                        {filteredProjects?.map((project) => (
+                          <div
+                            key={project._id}
+                            className="group rounded-2xl border border-surface-border bg-white/80 px-4 py-4 text-left shadow-sm transition hover:border-foreground/30 hover:bg-surface"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-surface-border bg-surface">
+                                <IconFolder className="h-5 w-5" />
+                              </div>
+                              <div
+                                className="relative inline-flex items-center gap-2"
+                                data-project-menu
+                              >
+                                <Badge>{project.role ?? "viewer"}</Badge>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setProjectMenuOpenId((current) =>
+                                      current === project._id
+                                        ? null
+                                        : project._id
+                                    )
+                                  }
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-surface-border bg-surface text-foreground transition hover:bg-surface-strong"
+                                  aria-haspopup="menu"
+                                  aria-expanded={
+                                    projectMenuOpenId === project._id
+                                  }
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </button>
+                                {projectMenuOpenId === project._id && (
+                                  <div
+                                    className="absolute right-0 top-10 z-30 w-40 rounded-lg border border-surface-border bg-surface p-2 text-sm shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]"
+                                    role="menu"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        setProjectMenuOpenId(null);
+                                        openDeleteProjectModal(project);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-danger transition hover:bg-danger/10"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      Delete project
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <p className="mt-4 text-lg font-semibold text-foreground">
+                              {project.name}
+                            </p>
+                            <p className="mt-2 text-xs text-muted">
+                              {project.description || "No description yet"}
+                            </p>
+                            <p className="mt-3 text-xs text-muted">
+                              {project.repoUrl || "No repository connected"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </div>
@@ -392,6 +608,64 @@ export default function OrganizationPage({
           </main>
         </Authenticated>
       </div>
+      {deleteProjectTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/30 p-6"
+          onClick={closeDeleteProjectModal}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-surface-border bg-surface p-6 shadow-[0_30px_80px_-50px_rgba(15,23,42,0.6)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="space-y-2">
+              <p className="text-lg font-semibold text-foreground">
+                Delete project
+              </p>
+              <p className="text-sm text-muted">
+                Type{" "}
+                <span className="font-semibold text-foreground">
+                  {deleteProjectTarget.name || "Untitled project"}
+                </span>{" "}
+                to confirm deletion. This cannot be undone.
+              </p>
+            </div>
+            <div className="mt-4 space-y-2">
+              <input
+                className="w-full rounded-2xl border border-surface-border bg-surface px-4 py-3 text-sm text-foreground outline-none transition focus:border-foreground/40"
+                placeholder="Type project name"
+                value={deleteProjectName}
+                onChange={(event) => setDeleteProjectName(event.target.value)}
+              />
+              {deleteProjectError ? (
+                <div className="rounded-2xl border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger">
+                  {deleteProjectError}
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={closeDeleteProjectModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="accent"
+                disabled={
+                  deleteProjectLoading ||
+                  deleteProjectName.trim() !==
+                    (deleteProjectTarget.name || "Untitled project")
+                }
+                onClick={confirmDeleteProject}
+              >
+                {deleteProjectLoading ? "Deleting…" : "Delete project"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

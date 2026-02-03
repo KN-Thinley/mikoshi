@@ -307,3 +307,24 @@ export const removeMember = mutationGeneric({
     return args.memberId;
   },
 });
+
+export const remove = mutationGeneric({
+  args: { projectId: v.id("projects") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const membership = await getMembership(ctx, args.projectId, userId);
+    assertRole(membership?.role, "admin");
+
+    const members = await ctx.db
+      .query("projectMembers")
+      .withIndex("by_project", (q: any) => q.eq("projectId", args.projectId))
+      .collect();
+
+    for (const member of members) {
+      await ctx.db.delete(member._id);
+    }
+
+    await ctx.db.delete(args.projectId);
+    return args.projectId;
+  },
+});
