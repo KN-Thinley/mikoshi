@@ -117,7 +117,9 @@ export default function NewProjectPage({
       });
       router.push(`/dashboard/org/${orgId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create project.");
+      setError(
+        err instanceof Error ? err.message : "Unable to create project."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -256,7 +258,7 @@ export default function NewProjectPage({
             }
           />
 
-          <main className="w-full px-4 py-10">
+          <main className="w-full px-4 py-10 pt-16">
             <div className="mx-auto max-w-xl">
               <Card className="rounded-lg">
                 <CardHeader>

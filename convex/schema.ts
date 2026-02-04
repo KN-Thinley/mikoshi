@@ -52,4 +52,29 @@ export default defineSchema({
     .index("by_project_role", ["projectId", "role"])
     .index("by_user", ["userId"])
     .index("by_project_user", ["projectId", "userId"]),
+  projectSecrets: defineTable({
+    projectId: v.id("projects"),
+    key: v.string(),
+    valueEnc: v.string(),
+    iv: v.string(),
+    salt: v.string(),
+    envs: v.array(
+      v.union(
+        v.literal("production"),
+        v.literal("preview"),
+        v.literal("development")
+      )
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.id("users"),
+    updatedBy: v.id("users"),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_key", ["projectId", "key"]),
+  projectSecretKeys: defineTable({
+    projectId: v.id("projects"),
+    keyBase64: v.string(),
+    createdAt: v.number(),
+  }).index("by_project", ["projectId"]),
 });

@@ -72,6 +72,215 @@ export const list = queryGeneric({
   },
 });
 
+export const listSecrets = queryGeneric({
+  args: { projectId: v.id("projects") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const membership = await getMembership(ctx, args.projectId, userId);
+    if (!membership) {
+      const project = await ctx.db.get(args.projectId);
+      if (!project?.orgId) {
+        throw new Error("Not authorized");
+      }
+      const orgMembership = await ctx.db
+        .query("organizationMembers")
+        .withIndex("by_org_user", (q: any) =>
+          q.eq("orgId", project.orgId).eq("userId", userId)
+        )
+        .unique();
+      if (!orgMembership) {
+        throw new Error("Not authorized");
+      }
+    }
+
+    const secrets = await ctx.db
+      .query("projectSecrets")
+      .withIndex("by_project", (q: any) => q.eq("projectId", args.projectId))
+      .collect();
+
+    const userIds = Array.from(
+      new Set(secrets.map((secret: any) => secret.updatedBy))
+    );
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
+    const userMap = new Map(
+      users
+        .filter((user) => user)
+        .map((user: any) => [user._id, user])
+    );
+
+    return secrets.map((secret: any) => {
+      const user = userMap.get(secret.updatedBy);
+      return {
+        ...secret,
+        updatedByName: user?.name ?? null,
+        updatedByEmail: user?.email ?? null,
+      };
+    });
+  },
+});
+
+export const createSecret = mutationGeneric({
+  args: {
+    projectId: v.id("projects"),
+    key: v.string(),
+    valueEnc: v.string(),
+    iv: v.string(),
+    salt: v.string(),
+    envs: v.array(
+      v.union(
+        v.literal("production"),
+        v.literal("preview"),
+        v.literal("development")
+      )
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const membership = await getMembership(ctx, args.projectId, userId);
+    assertRole(membership?.role, "editor");
+
+    const now = Date.now();
+    return await ctx.db.insert("projectSecrets", {
+      projectId: args.projectId,
+      key: args.key.trim(),
+      valueEnc: args.valueEnc,
+      iv: args.iv,
+      salt: args.salt,
+      envs: args.envs,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: userId,
+      updatedBy: userId,
+    });
+  },
+});
+
+export const updateSecret = mutationGeneric({
+  args: {
+    secretId: v.id("projectSecrets"),
+    key: v.string(),
+    valueEnc: v.string(),
+    iv: v.string(),
+    salt: v.string(),
+    envs: v.array(
+      v.union(
+        v.literal("production"),
+        v.literal("preview"),
+        v.literal("development")
+      )
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const secret = await ctx.db.get(args.secretId);
+    if (!secret) {
+      throw new Error("Secret not found");
+    }
+    const membership = await getMembership(ctx, secret.projectId, userId);
+    assertRole(membership?.role, "editor");
+
+    await ctx.db.patch(args.secretId, {
+      key: args.key.trim(),
+      valueEnc: args.valueEnc,
+      iv: args.iv,
+      salt: args.salt,
+      envs: args.envs,
+      updatedAt: Date.now(),
+      updatedBy: userId,
+    });
+    return args.secretId;
+  },
+});
+
+export const deleteSecret = mutationGeneric({
+  args: { secretId: v.id("projectSecrets") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const secret = await ctx.db.get(args.secretId);
+    if (!secret) {
+      throw new Error("Secret not found");
+    }
+    const membership = await getMembership(ctx, secret.projectId, userId);
+    assertRole(membership?.role, "editor");
+
+    await ctx.db.delete(args.secretId);
+    return args.secretId;
+  },
+});
+
+export const getSecretKey = mutationGeneric({
+  args: { projectId: v.id("projects") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const membership = await getMembership(ctx, args.projectId, userId);
+    if (!membership) {
+      const project = await ctx.db.get(args.projectId);
+      if (!project?.orgId) {
+        throw new Error("Not authorized");
+      }
+      const orgMembership = await ctx.db
+        .query("organizationMembers")
+        .withIndex("by_org_user", (q: any) =>
+          q.eq("orgId", project.orgId).eq("userId", userId)
+        )
+        .unique();
+      if (!orgMembership) {
+        throw new Error("Not authorized");
+      }
+    }
+
+    const existing = await ctx.db
+      .query("projectSecretKeys")
+      .withIndex("by_project", (q: any) => q.eq("projectId", args.projectId))
+      .unique();
+
+    if (existing) {
+      return existing.keyBase64;
+    }
+
+    const keyBytes = new Uint8Array(32);
+    crypto.getRandomValues(keyBytes);
+    const keyBase64 = btoa(String.fromCharCode(...keyBytes));
+
+    await ctx.db.insert("projectSecretKeys", {
+      projectId: args.projectId,
+      keyBase64,
+      createdAt: Date.now(),
+    });
+
+    return keyBase64;
+  },
+});
+
+export const get = queryGeneric({
+  args: { projectId: v.id("projects") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new Error("Project not found");
+    }
+
+    const membership = await getMembership(ctx, args.projectId, userId);
+    if (!membership && project.orgId) {
+      const orgMembership = await ctx.db
+        .query("organizationMembers")
+        .withIndex("by_org_user", (q: any) =>
+          q.eq("orgId", project.orgId).eq("userId", userId)
+        )
+        .unique();
+      if (!orgMembership) {
+        throw new Error("Not authorized");
+      }
+    }
+
+    return {
+      ...project,
+      role: membership?.role ?? "viewer",
+    };
+  },
+});
+
 export const create = mutationGeneric({
   args: {
     name: v.string(),

@@ -320,7 +320,7 @@ export default function OrganizationTeamsPage({
             }
           />
 
-          <main className="w-full">
+          <main className="w-full pt-12">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
                 <div className="flex h-full flex-col gap border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">

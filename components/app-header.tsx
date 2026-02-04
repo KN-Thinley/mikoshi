@@ -24,7 +24,7 @@ export function AppHeader({
 
   return (
     <header
-      className="sticky top-0 z-20 border-b border-surface-border bg-surface/80 backdrop-blur"
+      className="fixed w-full top-0 z-20 border-b border-surface-border bg-surface/80 backdrop-blur"
       onMouseEnter={() => setLogoHover(true)}
       onMouseLeave={() => setLogoHover(false)}
     >

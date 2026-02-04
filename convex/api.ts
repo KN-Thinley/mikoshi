@@ -16,8 +16,14 @@ export const api = {
   },
   projects: {
     list: makeFunctionReference<"query">("projects:list"),
+    get: makeFunctionReference<"query">("projects:get"),
     create: makeFunctionReference<"mutation">("projects:create"),
     remove: makeFunctionReference<"mutation">("projects:remove"),
+    listSecrets: makeFunctionReference<"query">("projects:listSecrets"),
+    createSecret: makeFunctionReference<"mutation">("projects:createSecret"),
+    updateSecret: makeFunctionReference<"mutation">("projects:updateSecret"),
+    deleteSecret: makeFunctionReference<"mutation">("projects:deleteSecret"),
+    getSecretKey: makeFunctionReference<"mutation">("projects:getSecretKey"),
     listMembers: makeFunctionReference<"query">("projects:listMembers"),
     inviteMember: makeFunctionReference<"mutation">("projects:inviteMember"),
     updateMemberRole: makeFunctionReference<"mutation">(

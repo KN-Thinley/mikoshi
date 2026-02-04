@@ -323,7 +323,7 @@ export default function OrganizationPage({
             }
           />
 
-          <main className="w-full">
+          <main className="w-full pt-12">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
                 <div className="flex h-full flex-col border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
@@ -430,8 +430,8 @@ export default function OrganizationPage({
 
                   <CardContent className="pt-6 !px-0">
                     {projectView === "table" ? (
-                      <div className="overflow-x-auto rounded-2xl border border-surface-border bg-white/80">
-                        <table className="min-w-full text-left text-xs">
+                      <div className="overflow-auto rounded-2xl border border-surface-border bg-white/80">
+                        <table className="min-w-full text-left text-xs overflow-auto">
                           <thead className="border-b border-surface-border bg-surface/80 text-[10px] uppercase tracking-[0.3em] text-muted">
                             <tr>
                               <th className="px-4 py-3 font-semibold">Name</th>
@@ -467,10 +467,18 @@ export default function OrganizationPage({
                             {filteredProjects?.map((project) => (
                               <tr
                                 key={project._id}
-                                className="border-b border-surface-border last:border-b-0"
+                                className="border-b border-surface-border last:border-b-0 transition hover:bg-surface"
                               >
                                 <td className="px-4 py-3 text-sm font-semibold text-foreground">
-                                  {project.name}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      router.push(`/project/${project._id}`)
+                                    }
+                                    className="text-left hover:text-foreground/80"
+                                  >
+                                    {project.name}
+                                  </button>
                                 </td>
                                 <td className="px-4 py-3 text-xs text-muted">
                                   {project.repoUrl || "No repository connected"}
@@ -482,6 +490,7 @@ export default function OrganizationPage({
                                   <div
                                     className="relative inline-flex"
                                     data-project-menu
+                                    onClick={(event) => event.stopPropagation()}
                                   >
                                     <button
                                       type="button"
@@ -541,6 +550,17 @@ export default function OrganizationPage({
                           <div
                             key={project._id}
                             className="group rounded-2xl border border-surface-border bg-white/80 px-4 py-4 text-left shadow-sm transition hover:border-foreground/30 hover:bg-surface"
+                            role="button"
+                            tabIndex={0}
+                            onClick={() =>
+                              router.push(`/project/${project._id}`)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                router.push(`/project/${project._id}`);
+                              }
+                            }}
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-surface-border bg-surface">
@@ -549,6 +569,7 @@ export default function OrganizationPage({
                               <div
                                 className="relative inline-flex items-center gap-2"
                                 data-project-menu
+                                onClick={(event) => event.stopPropagation()}
                               >
                                 <Badge>{project.role ?? "viewer"}</Badge>
                                 <button

@@ -149,7 +149,9 @@ export default function OrganizationSettingsPage({
       router.push("/dashboard");
     } catch (error) {
       setDeleteOrgError(
-        error instanceof Error ? error.message : "Unable to delete organization."
+        error instanceof Error
+          ? error.message
+          : "Unable to delete organization."
       );
       setDeleteOrgLoading(false);
     }
@@ -291,7 +293,7 @@ export default function OrganizationSettingsPage({
             }
           />
 
-          <main className="w-full">
+          <main className="w-full pt-12">
             <div className="relative">
               <aside className="group/sidebar fixed left-0 top-13 bottom-0 z-30 w-12 overflow-hidden transition-all duration-200 hover:w-56">
                 <div className="flex h-full flex-col  border-r border-surface-border bg-surface p-2 shadow-[0_24px_60px_-50px_rgba(15,23,42,0.4)]">
@@ -410,11 +412,7 @@ export default function OrganizationSettingsPage({
                   </CardHeader>
                   <Separator />
                   <CardContent className="pt-6">
-                    <Button
-                      variant="ghost"
-                      className="text-danger"
-                      onClick={openDeleteOrgModal}
-                    >
+                    <Button variant="destructive" onClick={openDeleteOrgModal}>
                       Delete organization
                     </Button>
                   </CardContent>
@@ -459,12 +457,16 @@ export default function OrganizationSettingsPage({
               ) : null}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              <Button type="button" variant="ghost" onClick={closeDeleteOrgModal}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={closeDeleteOrgModal}
+              >
                 Cancel
               </Button>
               <Button
                 type="button"
-                variant="accent"
+                variant="destructive"
                 disabled={
                   deleteOrgLoading ||
                   deleteOrgName.trim() !==

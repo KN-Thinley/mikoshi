@@ -136,9 +136,9 @@ export default function DashboardPage() {
             }
           />
 
-          <main className="w-full px-4 py-8">
+          <main className="w-full px-4 py-8 pt-16">
             <div className="mx-auto max-w-5xl space-y-6">
-              <Card className="rounded-lg">
+              <Card className="rounded-lg bg-transparent border-none shadow-none">
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
@@ -185,7 +185,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => router.push(`/dashboard/org/${org._id}`)}
                         className={cn(
-                          "group rounded-lg border border-surface-border bg-white/80 px-4 py-4 text-left shadow-sm transition hover:border-foreground/30 hover:bg-surface"
+                          "group rounded-lg border border-surface-border bg-surface px-4 py-4 text-left shadow-sm transition hover:border-foreground/30 hover:bg-surface-strong cursor-pointer"
                         )}
                       >
                         <div className="flex items-start justify-between gap-3">
